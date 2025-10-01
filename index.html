@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>계시록 : 코드 아크 레이드 시뮬레이터</title>
+    <!-- Bootstrap 5 불러오기 -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      /* ===== 기본 색상 테마 ===== */
+      /* 전체 배경과 기본 글자색 */
+      body {
+        background: #0f1220;
+        color: #e8ecff;
+      }
+
+      /* 안내 문구, 기본 텍스트 색상 좀 더 밝게 */
+      body,
+      .card-body,
+      .log-box {
+        color: #f5f6ff; /* 더 밝은 흰색 계열 */
+      }
+
+      /* 로그창 기본 텍스트 */
+      #log {
+        color: #f5f6ff;
+      }
+
+      /* 턴/헤더 같은 제목 요소 색상 강화 */
+      h1,
+      .card-header,
+      #turnNum {
+        color: #ffd966; /* 눈에 잘 띄는 노란색 */
+      }
+
+      /* 안내문(시뮬레이터 준비 완료 등) 강조 */
+      #log div,
+      #log p {
+        color: #dbe2ff; /* 연한 파란빛 */
+      }
+
+      /* 카드 박스 스타일 */
+      .card {
+        background: #171a2b;
+        border: 1px solid #2a2e4a;
+      }
+      /* 입력 폼 스타일(다크 테마) */
+      .form-control,
+      .form-select {
+        background: #101326;
+        color: #e8ecff;
+        border-color: #303659;
+      }
+      .form-control:focus {
+        background: #0e1130;
+        color: #fff;
+      }
+      /* 테이블 글자/배경 컬러 조정 */
+      .table {
+        --bs-table-color: #e8ecff;
+        --bs-table-bg: transparent;
+      }
+      /* 로그 박스: 스크롤 영역, 모노스페이스 폰트 */
+      .log-box {
+        height: 300px;
+        overflow-y: auto;
+        background: #0c0f1f;
+        border: 1px solid #2a2e4a;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", "Courier New", monospace;
+        font-size: 0.95rem;
+      }
+      /* 타이틀 옆 배지 그라데이션 */
+      .badge-turn {
+        background: linear-gradient(90deg, #6ea8fe, #e685b5);
+      }
+      /* 주요 버튼 색상 */
+      .btn-primary {
+        background: #3b44d0;
+        border-color: #3b44d0;
+      }
+      .btn-primary:hover {
+        background: #4a54f5;
+      }
+      /* 아웃라인 라이트 버튼 */
+      .btn-outline-light {
+        border-color: #525a86;
+        color: #cfd6ff;
+      }
+      .btn-outline-light:hover {
+        background: #21264b;
+      }
+      /* 생존/기절 상태 텍스트 */
+      .alive {
+        color: #8ef49b;
+      }
+      .dead {
+        color: #ff7b7b;
+        text-decoration: line-through;
+      }
+      /* 작은 설명 텍스트 */
+      .small-hint {
+        color: #9aa3d9;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container py-4">
+      <!-- 헤더: 제목 + 배지 -->
+      <div class="d-flex align-items-center mb-3">
+        <h1 class="h3 me-2 mb-0">계시록 : 코드 아크 레이드 시뮬레이터</h1>
+        <span class="badge badge-turn">프로토타입</span>
+      </div>
+
+      <!-- ===== 상단 컨트롤 영역: 크리쳐 설정 + 러너 설정 ===== -->
+      <div class="row g-3">
+        <!-- 크리쳐 설정 카드 -->
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div class="card-header">크리쳐 설정</div>
+            <div class="card-body">
+              <div class="row g-2">
+                <!-- 크리쳐 최대 HP 입력 -->
+                <div class="col-6">
+                  <label class="form-label">크리쳐 HP</label>
+                  <input
+                    id="bossHp"
+                    type="number"
+                    class="form-control"
+                    value="3000"
+                    min="1"
+                  />
+                </div>
+                <!-- 크리쳐 현재 HP 입력(수동 조정 가능) -->
+                <div class="col-6">
+                  <label class="form-label">현재 HP</label>
+                  <input
+                    id="bossHpCurrent"
+                    type="number"
+                    class="form-control"
+                    value="3000"
+                    min="0"
+                  />
+                </div>
+                <!-- 크리쳐 단일 공격력 (턴1 패턴에 사용) -->
+                <div class="col-6">
+                  <label class="form-label">크리쳐 단일 ATK</label>
+                  <input
+                    id="bossAtkSingle"
+                    type="number"
+                    class="form-control"
+                    value="120"
+                    min="0"
+                  />
+                </div>
+                <!-- 크리쳐 광역 공격력 (턴3 패턴에 사용) -->
+                <div class="col-6">
+                  <label class="form-label">크리쳐 광역 ATK</label>
+                  <input
+                    id="bossAtkAoe"
+                    type="number"
+                    class="form-control"
+                    value="80"
+                    min="0"
+                  />
+                </div>
+                <!-- 방어 배율: 턴2에 받는 피해를 이 배율만큼 적용 (0.5면 50%만 받음) -->
+                <div class="col-12">
+                  <label class="form-label"
+                    >방어(턴2) 피해 배율
+                    <span class="small-hint"
+                      >(예: 0.5 → 받는 피해 50%)</span
+                    ></label
+                  >
+                  <input
+                    id="bossDefMultiplier"
+                    type="number"
+                    class="form-control"
+                    value="0.5"
+                    step="0.05"
+                    min="0"
+                    max="1"
+                  />
+                </div>
+              </div>
+              <div class="small-hint mt-2">
+                행동 패턴: 1턴 랜덤 1인 공격 → 2턴 방어 → 3턴 광역 공격 → 반복
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 러너(플레이어) 설정 카드 -->
+        <div class="col-lg-8">
+          <div class="card h-100">
+            <div
+              class="card-header d-flex justify-content-between align-items-center"
+            >
+              <span>러너(플레이어) 설정</span>
+              <div>
+                <!-- 러너 추가 버튼 -->
+                <button id="addRunner" class="btn btn-sm btn-outline-light">
+                  + 러너 추가
+                </button>
+                <!-- 러너 전체 초기화 버튼 -->
+                <button
+                  id="clearRunners"
+                  class="btn btn-sm btn-outline-light ms-2"
+                >
+                  초기화
+                </button>
+              </div>
+            </div>
+            <div class="card-body">
+              <!-- 러너 테이블: 이름/HP/ATK/DEF/상태/액션 -->
+              <div class="table-responsive">
+                <table class="table align-middle" id="runnerTable">
+                  <thead>
+                    <tr>
+                      <th style="width: 20%">이름</th>
+                      <th style="width: 15%">HP</th>
+                      <th style="width: 15%">ATK</th>
+                      <th style="width: 15%">DEF</th>
+                      <th style="width: 15%">상태</th>
+                      <th style="width: 20%" class="text-end">액션</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <!-- JS에서 동적 렌더링 -->
+                  </tbody>
+                </table>
+              </div>
+              <div class="small-hint">
+                러너는 공격/방어 스탯만 필수입니다. HP는 기본 100으로 가정(수정
+                가능).
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 전투 컨트롤: 턴 진행/자동/리셋 ===== -->
+      <div class="card my-3">
+        <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+          <!-- 현재 턴 표시 -->
+          <div class="me-3">
+            현재 턴: <span id="turnNum" class="fw-bold">1</span>
+          </div>
+          <!-- 수동 턴 진행 버튼 -->
+          <button id="nextTurn" class="btn btn-primary">다음 턴 진행</button>
+          <!-- 자동 진행 토글 버튼 -->
+          <button id="autoRun" class="btn btn-outline-light">
+            자동 진행 시작
+          </button>
+          <!-- 전투 리셋(풀 리셋) -->
+          <button id="reset" class="btn btn-outline-light">전투 리셋</button>
+          <!-- 자동 진행 간격(ms) 입력 -->
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <label for="intervalMs" class="form-label mb-0 small-hint"
+              >자동 간격(ms)</label
+            >
+            <input
+              id="intervalMs"
+              type="number"
+              class="form-control"
+              style="width: 120px"
+              value="700"
+              min="100"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 로그/요약 영역 ===== -->
+      <div class="row g-3">
+        <!-- 전투 로그 박스 -->
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header">전투 로그</div>
+            <div class="card-body">
+              <div id="log" class="log-box"></div>
+            </div>
+          </div>
+        </div>
+        <!-- 요약 정보 박스 -->
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header">요약</div>
+            <div class="card-body">
+              <ul class="mb-0" id="summaryUl"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 규칙 설명 -->
+      <footer class="text-center small-hint mt-4">
+        ※ 규칙: 각 턴 시작 시 크리쳐의 패턴이 적용됩니다(턴2 방어는 해당 턴에
+        받는 피해를 배율만큼 감소). 그 후 러너들이 모두 공격 → 크리쳐
+        행동(공격/방어) 순서로 처리됩니다.
+      </footer>
+    </div>
+
+    <script>
+      // =============================================================
+      // 크리쳐 레이드 시뮬레이터 스크립트 (Vanilla JS)
+      // -------------------------------------------------------------
+      // - 상태(state) 보관
+      // - UI 렌더링 (러너 테이블/요약/로그)
+      // - 전투 규칙: 1턴 단일 → 2턴 방어 → 3턴 광역 반복
+      // - 처리 순서: [러너 일괄 공격] → [크리쳐 행동]
+      // =============================================================
+
+      // --- 전역 상태 객체 ---
+      const state = {
+        turn: 1, // 현재 턴 번호
+        autoTimer: null, // 자동 진행 setInterval 핸들러
+        runners: [], // 러너 리스트: { id, name, hp, atk, def, alive }
+      };
+
+      // --- 유틸리티 DOM 헬퍼 ---
+      const el = (id) => document.getElementById(id); // id로 엘리먼트 선택
+
+      // --- 일반 유틸리티 함수 ---
+      function randChoice(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      } // 배열에서 랜덤 1개 반환
+      function clamp(n, min, max) {
+        return Math.max(min, Math.min(max, n));
+      } // 값 범위 제한
+
+      // 현재 입력값으로부터 크리쳐 스펙 객체 생성
+      function getBoss() {
+        return {
+          maxHp: Number(el("bossHp").value || 0), // 크리쳐 최대 HP
+          hp: Number(el("bossHpCurrent").value || 0), // 크리쳐스 현재 HP
+          atkSingle: Number(el("bossAtkSingle").value || 0), // 단일 공격력
+          atkAoe: Number(el("bossAtkAoe").value || 0), // 광역 공격력
+          defMul: Number(el("bossDefMultiplier").value || 1), // 방어 배율(턴2)
+        };
+      }
+
+      // 크리쳐 현재 HP를 안전하게 갱신(0~maxHp로 클램프)
+      function setBossHpCurrent(v) {
+        const boss = getBoss();
+        const val = clamp(v, 0, boss.maxHp);
+        el("bossHpCurrent").value = val;
+      }
+
+      // 현재 턴에 해당하는 크리쳐 패턴 반환: 1→single, 2→defend, 3→aoe
+      function patternForTurn(turn) {
+        const mod = ((turn - 1) % 3) + 1; // 1,2,3 반복 계산
+        if (mod === 1) return "single"; // 턴1: 단일 공격
+        if (mod === 2) return "defend"; // 턴2: 방어
+        return "aoe"; // 턴3: 광역 공격
+      }
+
+      // 로그 박스에 한 줄 추가(HTML로 수용)
+      function logLine(html) {
+        const box = el("log");
+        const p = document.createElement("div");
+        p.innerHTML = html;
+        box.appendChild(p);
+        box.scrollTop = box.scrollHeight; // 자동 스크롤
+      }
+
+      // 요약 박스(크리쳐 HP, 생존 인원, 다음 패턴) 갱신
+      function refreshSummary() {
+        const boss = getBoss();
+        const alive = state.runners.filter((r) => r.alive).length; // 살아있는 러너 수
+        const total = state.runners.length; // 전체 러너 수
+        const ul = el("summaryUl");
+        ul.innerHTML = "";
+        const items = [
+          `크리쳐 HP: <strong>${boss.hp}</strong> / ${boss.maxHp}`,
+          `러너 생존: <strong>${alive}</strong> / ${total}`,
+          `다음 크리쳐 패턴: <strong>${patternForTurn(state.turn)}</strong>`,
+        ];
+        items.forEach((t) => {
+          const li = document.createElement("li");
+          li.innerHTML = t;
+          ul.appendChild(li);
+        });
+      }
+
+      // 러너 테이블 렌더링(입력 필드/상태/액션 버튼)
+      function renderRunnerTable() {
+        const tbody = document.querySelector("#runnerTable tbody");
+        tbody.innerHTML = "";
+        state.runners.forEach((r) => {
+          const tr = document.createElement("tr");
+          // 각 셀은 입력 편집 가능. data-id/data-k 속성으로 어떤 러너 어떤 필드인지 식별
+          tr.innerHTML = `
+          <td>
+            <input class="form-control form-control-sm" value="${
+              r.name
+            }" data-id="${r.id}" data-k="name">
+          </td>
+          <td>
+            <input type="number" class="form-control form-control-sm" value="${
+              r.hp
+            }" min="0" data-id="${r.id}" data-k="hp">
+          </td>
+          <td>
+            <input type="number" class="form-control form-control-sm" value="${
+              r.atk
+            }" min="0" data-id="${r.id}" data-k="atk">
+          </td>
+          <td>
+            <input type="number" class="form-control form-control-sm" value="${
+              r.def
+            }" min="0" data-id="${r.id}" data-k="def">
+          </td>
+          <td>
+            <span class="${r.alive ? "alive" : "dead"}">${
+            r.alive ? "생존" : "기절"
+          }</span>
+          </td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-light me-2" data-action="heal" data-id="${
+              r.id
+            }">HP+50</button>
+            <button class="btn btn-sm btn-outline-light" data-action="remove" data-id="${
+              r.id
+            }">삭제</button>
+          </td>`;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // 러너 1명 추가(디폴트 값 허용)
+      function addRunner(defaults = {}) {
+        const id = crypto.randomUUID(); // 고유 식별자 생성
+        const idx = state.runners.length + 1; // 러너 번호(이름 기본값에 사용)
+        state.runners.push({
+          id,
+          name: defaults.name ?? `러너${idx}`, // 이름 기본값: 러너1, 러너2 ...
+          hp: defaults.hp ?? 100, // 기본 HP
+          atk: defaults.atk ?? 120, // 기본 ATK
+          def: defaults.def ?? 30, // 기본 DEF
+          alive: true, // 초기 생존 상태
+        });
+        renderRunnerTable();
+        refreshSummary();
+      }
+
+      // 러너 전체 비우기
+      function clearRunners() {
+        state.runners = [];
+        renderRunnerTable();
+        refreshSummary();
+      }
+
+      // ===== 전투 처리(러너 공격 → 크리쳐 행동) =====
+
+      // 러너 전원이 공격하여 크리쳐에게 주는 총 피해 계산 및 적용
+      // - 방어 턴(defend)이면 크리쳐가 받는 피해에 방어 배율(defMul) 적용
+      function runnersAttack(turnKind) {
+        const boss = getBoss();
+        let total = 0; // 이번 턴 러너 합산 피해
+        let lines = []; // 상세 로그 라인들
+        const dmgMul = turnKind === "defend" ? boss.defMul : 1; // 방어 턴: 배율 적용
+
+        state.runners.forEach((r) => {
+          if (!r.alive || r.atk <= 0) return; // 기절/공격력 0 이하는 스킵
+          const raw = r.atk; // 러너 기본 공격력
+          const dealt = Math.max(0, Math.floor(raw * dmgMul)); // 크리쳐 방어 배율 적용 후 피해
+          total += dealt; // 총 피해 누적
+          lines.push(
+            `<span class="text-info">${
+              r.name
+            }</span> → 크리쳐 <strong>${dealt}</strong> (ATK ${raw}${
+              turnKind === "defend" ? ` × 방어배율 ${boss.defMul}` : ""
+            })`
+          );
+        });
+
+        const newHp = clamp(boss.hp - total, 0, boss.maxHp); // 크리쳐 HP 감소
+        setBossHpCurrent(newHp); // 화면 반영
+        return { total, lines }; // 합계 및 로그 반환
+      }
+
+      // 크리쳐 턴 행동 처리: single/aoe/defend 케이스별
+      function bossActs(turnKind) {
+        const boss = getBoss();
+        let lines = [];
+
+        if (turnKind === "single") {
+          // 단일: 살아있는 러너 중 무작위 1명 타깃
+          const alive = state.runners.filter((r) => r.alive);
+          if (alive.length === 0) return { lines }; // 대상 없으면 스킵
+          const target = randChoice(alive); // 랜덤 타깃 선택
+          const raw = boss.atkSingle; // 크리쳐 단일 공격력
+          const dmg = Math.max(0, raw - target.def); // 방어력만큼 감소
+          target.hp = clamp(target.hp - dmg, 0, 999999); // HP 감소
+          if (target.hp === 0) target.alive = false; // 0이면 기절 처리
+          lines.push(
+            `크리쳐 ▶ <span class="text-warning">${
+              target.name
+            }</span> 에게 단일 <strong>${dmg}</strong> (RAW ${raw} − DEF ${
+              target.def
+            })${target.alive ? "" : ' → <span class="dead">기절</span>'}`
+          );
+        } else if (turnKind === "aoe") {
+          // 광역: 모든 생존 러너에게 피해 적용
+          const raw = boss.atkAoe; // 크리쳐 광역 공격력
+          state.runners.forEach((r) => {
+            if (!r.alive) return; // 기절자는 스킵
+            const dmg = Math.max(0, raw - r.def); // 개인 DEF만큼 감소
+            r.hp = clamp(r.hp - dmg, 0, 999999); // HP 감소
+            if (r.hp === 0) r.alive = false; // 0이면 기절 처리
+            lines.push(
+              `크리쳐 ▶ 전체공격: <span class="text-warning">${
+                r.name
+              }</span> <strong>${dmg}</strong> (RAW ${raw} − DEF ${r.def})${
+                r.alive ? "" : ' → <span class="dead">기절</span>'
+              }`
+            );
+          });
+        } else if (turnKind === "defend") {
+          // 방어: 피해 배율만 적용, 별도 공격 없음
+          lines.push("크리쳐 ▶ 방어 태세 (받는 피해 배율 적용)");
+        }
+        return { lines };
+      }
+
+      // 한 턴 진행
+      function stepTurn() {
+        const boss = getBoss();
+        // 이미 종료 조건인지 빠르게 확인
+        if (boss.hp <= 0) {
+          logLine(
+            `<strong class="text-success">크리쳐가 이미 처치되었습니다.</strong>`
+          );
+          return true;
+        }
+        if (state.runners.filter((r) => r.alive).length === 0) {
+          logLine(
+            `<strong class="text-danger">모든 인원이 기절했습니다. 전투 종료.</strong>`
+          );
+          return true;
+        }
+
+        const kind = patternForTurn(state.turn); // 이번 턴 패턴
+        el("turnNum").textContent = state.turn; // UI 턴 표시 갱신
+        logLine(
+          `<hr><div>🌀 <span class="badge bg-secondary">턴 ${state.turn}</span> — 패턴: <strong>${kind}</strong></div>`
+        );
+
+        // 1) 러너 전체 공격(크리쳐 방어 턴이면 배율 적용)
+        const atk = runnersAttack(kind);
+        atk.lines.forEach((l) => logLine(l));
+        logLine(
+          `☑️ 러너 합산 피해: <strong>${
+            atk.total
+          }</strong> → 크리쳐 HP <strong>${getBoss().hp}</strong>`
+        );
+
+        // 크리쳐 사망 체크(러너 공격만으로 끝날 수 있음)
+        if (getBoss().hp <= 0) {
+          logLine(
+            `<strong class="text-success">✅ 크리쳐 처치! 전투 종료.</strong>`
+          );
+          refreshSummary();
+          renderRunnerTable();
+          return true; // 종료
+        }
+
+        // 2) 크리쳐 행동(패턴에 따라 단일/광역/방어)
+        const act = bossActs(kind);
+        act.lines.forEach((l) => logLine(l));
+
+        // 3) 화면 상태 업데이트(테이블/요약)
+        renderRunnerTable();
+        refreshSummary();
+
+        // 모든 러너 기절 시 즉시 종료
+        if (state.runners.filter((r) => r.alive).length === 0) {
+          logLine(
+            `<strong class="text-danger">❌ 모든 인원 기절. 전투 종료.</strong>`
+          );
+          return true;
+        }
+
+        // 다음 턴으로 진행
+        state.turn += 1;
+        el("turnNum").textContent = state.turn;
+        return false; // 계속 진행 가능
+      }
+
+      // 전투 리셋(풀/간단)
+      function resetBattle(full = false) {
+        state.turn = 1; // 턴 초기화
+        el("turnNum").textContent = "1";
+        el("log").innerHTML = ""; // 로그 비우기
+        if (full) {
+          // 풀 리셋: 크리쳐 HP 현재값 = 최대값, 러너 HP/상태/이름 초기화
+          el("bossHpCurrent").value = el("bossHp").value;
+          state.runners.forEach((r, i) => {
+            r.hp = 100;
+            r.alive = true;
+            r.name = `러너${i + 1}`;
+          });
+          renderRunnerTable();
+        }
+        refreshSummary();
+      }
+
+      // ===== 이벤트 바인딩(입력/클릭) =====
+
+      // 입력 이벤트: 러너 인라인 수정, 크리쳐 HP 동기화 등
+      document.addEventListener("input", (e) => {
+        const t = e.target;
+        // 러너 인라인 편집 처리
+        if (t.matches("input[data-id][data-k]")) {
+          const id = t.getAttribute("data-id"); // 어떤 러너인지
+          const key = t.getAttribute("data-k"); // 어떤 필드인지(name/hp/atk/def)
+          const r = state.runners.find((rr) => rr.id === id);
+          if (r) {
+            if (key === "name") r.name = t.value; // 이름은 문자열
+            else r[key] = Number(t.value || 0); // 숫자 필드는 number 변환
+            if (key === "hp") r.alive = r.hp > 0; // HP 수정 시 생존 여부 갱신
+            renderRunnerTable();
+            refreshSummary();
+          }
+        }
+        // 크리쳐 최대 HP 변경 시, 현재 HP가 최대를 넘지 않도록 조정
+        if (t.id === "bossHp") {
+          const max = Number(t.value || 0);
+          const cur = Number(el("bossHpCurrent").value || 0);
+          if (cur > max) el("bossHpCurrent").value = max;
+          refreshSummary();
+        }
+        // 크리쳐 현재 HP 수동 입력 시, 0~max 범위로 보정
+        if (t.id === "bossHpCurrent") {
+          const boss = getBoss();
+          el("bossHpCurrent").value = clamp(boss.hp, 0, boss.maxHp);
+          refreshSummary();
+        }
+      });
+
+      // 클릭 이벤트: 버튼/행 액션 처리
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+
+        // 러너 추가
+        if (t.id === "addRunner") {
+          addRunner();
+        }
+        // 러너 전체 비우기
+        if (t.id === "clearRunners") {
+          clearRunners();
+        }
+        // 다음 턴 수동 진행
+        if (t.id === "nextTurn") {
+          stepTurn();
+        }
+        // 전투 리셋(풀)
+        if (t.id === "reset") {
+          resetBattle(true);
+        }
+        // 자동 진행 토글
+        if (t.id === "autoRun") {
+          const btn = t;
+          if (state.autoTimer) {
+            // 자동 모드 중지
+            clearInterval(state.autoTimer);
+            state.autoTimer = null;
+            btn.textContent = "자동 진행 시작";
+            btn.classList.remove("btn-danger");
+            btn.classList.add("btn-outline-light");
+          } else {
+            // 자동 모드 시작
+            const gap = Math.max(100, Number(el("intervalMs").value || 700)); // 최소 100ms
+            state.autoTimer = setInterval(() => {
+              const end = stepTurn(); // 턴 진행
+              if (end) {
+                // 전투 종료 시 자동모드 해제 및 버튼 상태 복귀
+                clearInterval(state.autoTimer);
+                state.autoTimer = null;
+                const b = el("autoRun");
+                b.textContent = "자동 진행 시작";
+                b.classList.remove("btn-danger");
+                b.classList.add("btn-outline-light");
+              }
+            }, gap);
+            btn.textContent = "자동 진행 정지";
+            btn.classList.remove("btn-outline-light");
+            btn.classList.add("btn-danger");
+          }
+        }
+
+        // 테이블 행 내 액션(힐/삭제)
+        if (t.matches("[data-action]")) {
+          const id = t.getAttribute("data-id");
+          const r = state.runners.find((rr) => rr.id === id);
+          const action = t.getAttribute("data-action");
+          if (!r) return;
+          if (action === "remove") {
+            // 해당 러너 삭제
+            state.runners = state.runners.filter((x) => x.id !== id);
+          } else if (action === "heal") {
+            // 해당 러너 HP +50, 0 초과면 생존 처리
+            r.hp = r.hp + 50;
+            if (r.hp > 0) r.alive = true;
+          }
+          renderRunnerTable();
+          refreshSummary();
+        }
+      });
+
+      // ===== 초기 시드(예시 러너 3명, 크리쳐 HP 동기화, 가이드 로그) =====
+      function seed() {
+        addRunner({ name: "러너1", hp: 120, atk: 150, def: 25 }); // 공격형
+        addRunner({ name: "러너2", hp: 100, atk: 110, def: 40 }); // 밸런스형
+        addRunner({ name: "러너3", hp: 130, atk: 90, def: 60 }); // 탱킹형
+        el("bossHpCurrent").value = el("bossHp").value; // 현재 HP = 최대 HP
+        refreshSummary();
+        logLine(
+          '시뮬레이터 준비 완료. 설정을 조정한 뒤 "다음 턴 진행" 또는 "자동 진행"을 눌러보세요.'
+        );
+      }
+
+      // 페이지 로드 시 초기화 실행
+      seed();
+    </script>
+  </body>
+</html>
